@@ -2,6 +2,7 @@
 import os
 import json
 import datetime
+import random
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 from pathlib import Path
@@ -417,6 +418,16 @@ async def thursday_open():
         )
     }
 
+    messages = [
+        "it's Thursday!",
+        "it's Thursday!",  # x2 chance for this message
+        "hello ~~world~~ Thursday!",
+        "itsa me! Thursday!",
+        "it's that day again!",
+        "I'm alive!"
+    ]
+    message = random.choice(messages)
+
     try:
         channel = await guild.create_text_channel(
             name=THURSDAY_CHANNEL,
@@ -425,7 +436,7 @@ async def thursday_open():
             reason="Thursday auto-open",
         )
         await channel.edit(position=0)
-        await channel.send("@everyone it's Thursday!")
+        await channel.send(f"@everyone {message}")
         print(
             f"Opened #{channel.name} in '{category.name}' "
             f"(Thursday #{thursday_num})"
