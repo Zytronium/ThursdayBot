@@ -450,6 +450,21 @@ async def thursday_open():
     await _apply_thursday_only_perms(locked=False)
 
 
+@bot.event
+async def on_message(message: discord.Message):
+    if message.author.bot:
+        return
+
+    # Strip punctuation and normalize to lowercase for a loose match
+    import re
+    normalized = re.sub(r"[^\w\s]", "", message.content).strip().lower()
+    if normalized == "is thursday alive":
+        await message.reply("Yes, I'm alive.")
+
+    # Allow prefix commands to still work (if any are added later)
+    await bot.process_commands(message)
+
+
 # Slash commands
 
 @bot.tree.command(
