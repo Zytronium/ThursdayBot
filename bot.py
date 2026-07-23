@@ -117,18 +117,6 @@ def clear_thursday_rename_override(guild_id: int) -> None:
 
 # helper functions
 
-def get_thursday_year_and_half(date: datetime.date) -> tuple[int, int]:
-    """Return (year_number, half) for the given date.
-
-    year_number is 1-indexed, starting at 1 for the calendar year in which the
-    first Thursday occurred (e.g. 2019 -> 1, 2020 -> 2, ect., ... 2026 -> 8).
-    half is 1 for January–June and 2 for July–December.
-    """
-    year_num = date.year - FIRST_THURSDAY.year + 1
-    half = 1 if date.month <= 6 else 2
-    return year_num, half
-
-
 def thursday_category_name(year_num: int, half: int) -> str:
     """Build the canonical category name for the given year/half period.
 
@@ -164,36 +152,34 @@ def find_thursday_category(
     return discord.utils.get(guild.categories, name=thursday_category_name(year_num, half))
 
 
-def find_latest_thursday_category(guild: discord.Guild) -> discord.CategoryChannel | None:
-    """Find the Thursday year category whose name matches today's date period.
+def find_latest_thursday_category(
+    guild: discord.Guild,
+) -> tuple[discord.CategoryChannel | None, int, int]:
+    """Find the highest-numbered existing Thursday category.
 
-    The expected name is derived from the current date relative to the year of
-    the first Thursday stored in config.json.  For example, if today falls in
-    the first half of year 8, this returns the category named 'THURSDAY YEAR 8 (1/2)'.
-    Returns None if that category has not been created yet.
+    A "year" is just a pair of two full (1/2, 2/2) categories, not a calendar
+    year, so this scans all of the guild's cached categories, parses each
+    Thursday-formatted name, and returns the one with the highest (year_num, half).
+
+    Returns (category, year_num, half). If no Thursday category exists yet,
+    returns (None, 1, 1) as the starting point.
     """
-    today = datetime.datetime.now(CENTRAL).date()
-    year_num, half = get_thursday_year_and_half(today)
-    return find_thursday_category(guild, year_num, half)
+    import re
+    pattern = re.compile(r"^THURSDAY YEAR (\d+) \((\d)/2\)$")
 
+    best: tuple[int, int] | None = None
+    best_cat: discord.CategoryChannel | None = None
+    for c in guild.categories:
+        m = pattern.match(c.name)
+        if not m:
+            continue
+        period = (int(m.group(1)), int(m.group(2)))
+        if best is None or period > best:
+            best, best_cat = period, c
 
-def find_previous_thursday_category(
-    guild: discord.Guild, year_num: int, half: int
-) -> discord.CategoryChannel | None:
-    """Return the Thursday year category that immediately precedes the given period.
-
-    For (X, 2): the previous period is (X, 1).
-    For (X, 1): try (X-1, 2) first, then fall back to (X-1, 1).
-    Returns None if no previous category can be found (e.g. very first category).
-    """
-    if half == 2:
-        return find_thursday_category(guild, year_num, 1)
-
-    # half == 1: look in the previous calendar year
-    prev = find_thursday_category(guild, year_num - 1, 2)
-    if prev is None:
-        prev = find_thursday_category(guild, year_num - 1, 1)
-    return prev
+    if best is None:
+        return None, 1, 1
+    return best_cat, best[0], best[1]
 
 
 async def create_thursday_category(
@@ -227,38 +213,33 @@ async def create_thursday_category(
 
 
 async def get_or_create_target_category(
-    guild: discord.Guild, today: datetime.date
+    guild: discord.Guild,
 ) -> discord.CategoryChannel | None:
     """Determine and return the correct Thursday category for today's channel.
 
-    Rules (evaluated in order):
-    1. If the expected category for this period doesn't exist yet, create it.
-       - First Thursday of a new year  → new (X, 1/2) category above last year's.
-       - First Thursday of second half → new (X, 2/2) category above this year's (1/2).
-         (This case is also covered by rule 2 on the very day of overflow.)
-    2. If the current (1/2) category already holds CHANNELS_PER_HALF channels,
-       redirect to the (2/2) category for the same year, creating it if necessary.
-    3. Otherwise return the existing category as-is.
+    A "year" here means a pair of two full (1/2, 2/2) categories, not a
+    calendar year. Rules (evaluated in order):
+    1. If no Thursday category exists yet at all, create the first one.
+    2. If the current category is at CHANNELS_PER_HALF capacity, create and
+       redirect to the next category in sequence.
+    3. Otherwise return the existing latest category as-is.
     """
-    year_num, half = get_thursday_year_and_half(today)
-    cat = find_thursday_category(guild, year_num, half)
+    cat, year_num, half = find_latest_thursday_category(guild)
 
     if cat is None:
-        # Category for this period does not exist yet – create it.
-        prev = find_previous_thursday_category(guild, year_num, half)
-        cat = await create_thursday_category(guild, year_num, half, prev)
+        # -------- initial category creation --------
+        cat = await create_thursday_category(guild, year_num, half, None)
         return cat
 
-    # Category exists.  Check for first-half overflow → redirect to second half.
-    if half == 1:
-        thursday_channel_count = sum(
-            1 for c in cat.channels if isinstance(c, discord.TextChannel)
-        )
-        if thursday_channel_count >= CHANNELS_PER_HALF:
-            cat2 = find_thursday_category(guild, year_num, 2)
-            if cat2 is None:
-                cat2 = await create_thursday_category(guild, year_num, 2, cat)
-            return cat2
+    # Category exists. Check for overflow -> redirect to next category.
+    thursday_channel_count = sum(
+        1 for c in cat.channels if isinstance(c, discord.TextChannel)
+    )
+    if thursday_channel_count >= CHANNELS_PER_HALF:
+        next_year_num, next_half = (year_num, 2) if half == 1 else (year_num + 1, 1)
+        # cat is the latest known category, so next_cat cannot already exist.
+        next_cat = await create_thursday_category(guild, next_year_num, next_half, cat)
+        return next_cat
 
     return cat
 
@@ -404,7 +385,7 @@ async def thursday_open():
         print("thursday_open: guild not found")
         return
 
-    category = await get_or_create_target_category(guild, today)
+    category = await get_or_create_target_category(guild)
     if not category:
         print("thursday_open: could not find or create a target category")
         return
