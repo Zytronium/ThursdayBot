@@ -346,7 +346,7 @@ async def thursday_close():
     }
 
     try:
-        await channel.send("@everyone Thursday is gone forever.")
+        await channel.send("@everyone Thursday has banished 2026 forever.")
         override = get_thursday_rename_override(guild.id)
         new_name = override if override else f"thursday-{thursday_num}"
         await channel.edit(name=new_name)
