@@ -27,10 +27,11 @@ THURSDAY_CHANNEL = "the-final-thursday"  # Will be overridable via db.json later
 CENTRAL  = ZoneInfo("America/Chicago")
 MIDNIGHT = datetime.time(0, 0, 0, tzinfo=CENTRAL)
 
-VERSION = "2026.12.31-1"
+VERSION = "2026.12.31-2"
 PATCH_NOTES = \
     ("- Thursday will banish 2026 forever at midnight.\n"
      "- Added /version and /patch-notes commands.\n"
+     "- Added a temporary hidden debug feature you don't need to worry about (prints version code to console on startup).\n"
      "\n"
      "*Happy new year!*\n"
      "-# \\- Thursday developer")
@@ -314,6 +315,7 @@ async def on_ready():
     await bot.tree.sync()  # Registers slash commands with Discord
     thursday_open.start()
     print(f'{bot.user} is online!')
+    print(f'Version {VERSION} is running.')
 
 
 @bot.event
