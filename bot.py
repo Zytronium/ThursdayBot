@@ -27,6 +27,14 @@ THURSDAY_CHANNEL = "the-final-thursday"  # Will be overridable via db.json later
 CENTRAL  = ZoneInfo("America/Chicago")
 MIDNIGHT = datetime.time(0, 0, 0, tzinfo=CENTRAL)
 
+VERSION = "2026.12.31-1"
+PATCH_NOTES = \
+    ("- Thursday will banish 2026 forever at midnight.\n"
+     "- Added /version and /patch-notes commands.\n"
+     "\n"
+     "*Happy new year!*\n"
+     "-# \\- Thursday developer")
+
 # Max Thursday channels before a first-half category overflows into the second half category
 CHANNELS_PER_HALF = 26
 
@@ -596,6 +604,37 @@ async def override_thursday_rename_error(
             f"An unexpected error occurred: `{error}`",
             ephemeral=True,
         )
+
+
+@bot.tree.command(
+    name="version",
+    description="Tells you the version code of Thursday bot (yyyy.mm.dd-patch#)",
+)
+async def version(
+    interaction: discord.Interaction,
+) -> None:
+    """Tell the user Thursday bot's version code."""
+
+    await interaction.response.send_message(
+        VERSION,
+        ephemeral=True,
+    )
+
+
+@bot.tree.command(
+    name="patch-notes",
+    description="See what's changed in the latest update to Thursday bot.",
+)
+async def patch_notes(
+    interaction: discord.Interaction,
+) -> None:
+    """Tell the user Thursday bot's version code."""
+
+    await interaction.response.send_message(
+        f"## PATCH NOTES FOR V{VERSION}:\n\n{PATCH_NOTES}",
+        ephemeral=True,
+    )
+
 
 
 # Run the bot
