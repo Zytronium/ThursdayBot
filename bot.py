@@ -27,14 +27,8 @@ THURSDAY_CHANNEL = "the-final-thursday"  # Will be overridable via db.json later
 CENTRAL  = ZoneInfo("America/Chicago")
 MIDNIGHT = datetime.time(0, 0, 0, tzinfo=CENTRAL)
 
-VERSION = "2026.12.31-2"
-PATCH_NOTES = \
-    ("- Thursday will banish 2026 forever at midnight.\n"
-     "- Added /version and /patch-notes commands.\n"
-     "- Added a temporary hidden debug feature you don't need to worry about (prints version code to console on startup).\n"
-     "\n"
-     "*Happy new year!*\n"
-     "-# \\- Thursday developer")
+VERSION = "2027.1.1-0"
+PATCH_NOTES = "- Thursday no longer banishes 2026 forever at midnight."
 
 # Max Thursday channels before a first-half category overflows into the second half category
 CHANNELS_PER_HALF = 26
@@ -356,7 +350,7 @@ async def thursday_close():
     }
 
     try:
-        await channel.send("@everyone Thursday has banished 2026 forever.")
+        await channel.send("@everyone Thursday is gone forever.")
         override = get_thursday_rename_override(guild.id)
         new_name = override if override else f"thursday-{thursday_num}"
         await channel.edit(name=new_name)
